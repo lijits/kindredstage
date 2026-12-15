@@ -1,109 +1,116 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
-function ContestList({ darkMode = true }) {
-  const [contests, setContests] = useState([]);
-  const [category, setCategory] = useState('all');
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    async function fetchContests() {
-      setLoading(true);
-      setError('');
-
-      try {
-        const res = await fetch('http://localhost:5000/api/contests');
-        if (!res.ok) {
-          throw new Error(`Request failed with status ${res.status}`);
-        }
-        const data = await res.json();
-        setContests(Array.isArray(data) ? data : []);
-      } catch (err) {
-        setError(err.message || 'Unable to load contests');
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    fetchContests();
-  }, []);
+function ContestList({ contests = [], user, onRequireLogin, selectedContestId, setSelectedContestId }) {
+  const [filter, setFilter] = useState('All');
+  const [submissionText, setSubmissionText] = useState('');
 
   const filteredContests =
-    category === 'all'
+    filter === 'All'
       ? contests
-      : contests.filter((item) => item.category === category);
+      : contests.filter((c) => c.category?.toLowerCase() === filter.toLowerCase());
 
-  const cardStyle = {
-    border: '1px solid #d4af37',
-    borderRadius: '8px',
-    padding: '1rem',
-    marginBottom: '0.9rem',
-    backgroundColor: darkMode ? '#1b1b1b' : '#fafafa',
-    color: darkMode ? '#f5f5f5' : '#121212',
+  const handleEnterClick = (contest) => {
+    if (!user) {
+      // Save the contest ID so it opens automatically right after login
+      onRequireLogin(contest.id);
+      return;
+    }
+    setSelectedContestId(selectedContestId === contest.id ? null : contest.id);
+  };
+
+  const handleEntrySubmit = (e, contestId) => {
+    e.preventDefault();
+    alert(`Entry submitted by ${user.name || user.email} for contest #${contestId}!`);
+    setSubmissionText('');
+    setSelectedContestId(null);
   };
 
   return (
-    <section style={{ padding: '1.5rem' }}>
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '0.75rem',
-          marginBottom: '1rem',
-        }}
-      >
-        <h2 style={{ margin: 0, color: '#d4af37' }}>AI Contests</h2>
-
-        <div style={{ display: 'flex', gap: '0.5rem' }}>
-          {['all', 'singing', 'story'].map((cat) => (
+    <section style={{ padding: '20px 0' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <h2 style={{ color: '#eab308' }}>AI Contests</h2>
+        <div>
+          {['All', 'Singing', 'Story'].map((tab) => (
             <button
-              key={cat}
-              type="button"
-              onClick={() => setCategory(cat)}
+              key={tab}
+              onClick={() => setFilter(tab)}
               style={{
-                padding: '0.35rem 0.75rem',
+                marginLeft: '8px',
+                padding: '6px 14px',
+                backgroundColor: filter === tab ? '#4b5563' : '#374151',
+                color: '#fff',
+                border: 'none',
+                borderRadius: '4px',
                 cursor: 'pointer',
-                textTransform: 'capitalize',
-                fontWeight: category === cat ? 'bold' : 'normal',
               }}
             >
-              {cat}
+              {tab}
             </button>
           ))}
         </div>
       </div>
 
-      {loading && <p>Loading contests...</p>}
+      {filteredContests.map((contest) => (
+        <div
+          key={contest.id}
+          style={{
+            border: '1px solid #eab308',
+            borderRadius: '8px',
+            padding: '18px',
+            marginTop: '14px',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+            <h3 style={{ margin: 0 }}>{contest.title}</h3>
+            <span>{contest.category} • {contest.status || 'open'}</span>
+          </div>
 
-      {!loading && error && (
-        <p style={{ color: '#e55353' }}>Could not load contests: {error}</p>
-      )}
+          <p>{contest.description}</p>
 
-      {!loading && !error && filteredContests.length === 0 && (
-        <p>No contests found for this filter yet.</p>
-      )}
+          <button
+            onClick={() => handleEnterClick(contest)}
+            style={{
+              padding: '8px 16px',
+              backgroundColor: '#eab308',
+              color: '#000',
+              fontWeight: 'bold',
+              border: 'none',
+              borderRadius: '5px',
+              cursor: 'pointer',
+            }}
+          >
+            {user ? 'Enter Contest' : 'Login to Enter Contest'}
+          </button>
 
-      {!loading &&
-        !error &&
-        filteredContests.map((contest) => (
-          <article key={contest.id} style={cardStyle}>
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                gap: '0.5rem',
-              }}
-            >
-              <h3 style={{ margin: '0 0 0.4rem 0' }}>{contest.title}</h3>
-              <span>
-                {contest.category} • {contest.status}
-              </span>
-            </div>
-            <p style={{ margin: 0 }}>{contest.ai_prompt}</p>
-          </article>
-        ))}
+          {/* Show entry form ONLY when user is logged in AND clicked this contest */}
+          {user && selectedContestId === contest.id && (
+            <form onSubmit={(e) => handleEntrySubmit(e, contest.id)} style={{ marginTop: '14px' }}>
+              <textarea
+                rows="4"
+                placeholder="Write your story or paste your singing audio link here..."
+                value={submissionText}
+                onChange={(e) => setSubmissionText(e.target.value)}
+                required
+                style={{ width: '100%', padding: '10px', borderRadius: '6px' }}
+              />
+              <button
+                type="submit"
+                style={{
+                  marginTop: '8px',
+                  padding: '8px 16px',
+                  backgroundColor: '#2563eb',
+                  color: '#fff',
+                  border: 'none',
+                  borderRadius: '5px',
+                  cursor: 'pointer',
+                }}
+              >
+                Submit Entry
+              </button>
+            </form>
+          )}
+        </div>
+      ))}
     </section>
   );
 }
